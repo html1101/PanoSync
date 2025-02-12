@@ -14,7 +14,7 @@ pitch = 0
 fovh = 72.5
 fovv = 44.8
 perspective = None
-image_path = "star_wars_2.jpg"
+image_path = "sample-panoramas/pgh.jpg"
 
 def direction_to_perspective(equirect_image, yaw, pitch, fovh=72.5, fovv=44.8, output_size=(300, 185)):
     """
