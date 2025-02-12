@@ -13,7 +13,7 @@ pitch = 0
 fovh = 72.5
 fovv = 44.8
 perspective = None
-image_path = "sample-panoramas/pgh.jpg"
+image_path = "sample-panoramas/wind-tan.jpg"
 
 def direction_to_perspective(equirect_image, yaw, pitch, fovh=72.5, fovv=44.8, output_size=(300, 185)):
     """
@@ -122,7 +122,7 @@ stream_thread.start()
 # asyncio.run(listen_to_movement())
 
 direction = np.array([1.0, 0.0, 0.0])
-def stream_rtsp(image_path, rtsp_url):
+def stream_rtsp(image_path, rtsp_url, threshold = False):
     """Streams the perspective view over RTSP."""
     
     cap = cv2.VideoCapture(F"rtsp://{CAMERA_IP}:554/stream1")
@@ -143,13 +143,17 @@ def stream_rtsp(image_path, rtsp_url):
             # print("Got pos: ", yaw, pitch, fovh, fovv)
             # perspective = direction_to_perspective(equirect_image, yaw, pitch, fovh, fovv, dims)
             frame = cv2.resize(frame, dims)
-            # frame = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-            # Mask parts of frame and put them over perspective
-            _, mask1 = cv2.threshold(frame, thresh=230, maxval=255, type=cv2.THRESH_BINARY)
-            _, mask2 = cv2.threshold(frame, thresh=230, maxval=255, type=cv2.THRESH_BINARY_INV)
-            im_thresh_gray = cv2.bitwise_and(perspective, mask1)
-            un_threshold = cv2.bitwise_and(frame, mask2)
-            un_threshold = cv2.bitwise_or(un_threshold, im_thresh_gray)
+            un_threshold = None
+            if threshold:
+                # frame = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                # Mask parts of frame and put them over perspective
+                _, mask1 = cv2.threshold(frame, thresh=230, maxval=255, type=cv2.THRESH_BINARY)
+                _, mask2 = cv2.threshold(frame, thresh=230, maxval=255, type=cv2.THRESH_BINARY_INV)
+                im_thresh_gray = cv2.bitwise_and(perspective, mask1)
+                un_threshold = cv2.bitwise_and(frame, mask2)
+                un_threshold = cv2.bitwise_or(un_threshold, im_thresh_gray)
+            else:
+                un_threshold = cv2.bitwise_or(frame, perspective)
             out.write(un_threshold)
             cv2.imshow("RTSP Stream", un_threshold)
             if cv2.waitKey(1) & 0xFF == ord('q'):
@@ -160,7 +164,7 @@ def stream_rtsp(image_path, rtsp_url):
     update_stream()
 
 rtsp_url = "rtsp://localhost:8554/"
-stream_rtsp(image_path, rtsp_url)
+stream_rtsp(image_path, rtsp_url, True)
 
 # Example usage
 # image_path = "sample1.jpg"  # Replace with your image path

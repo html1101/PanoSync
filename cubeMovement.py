@@ -13,7 +13,7 @@ pitch = 0
 fovh = 72.5
 fovv = 44.8
 perspective = None
-image_path = "sample-panoramas/pgh.jpg"
+image_path = "sample-panoramas/warped_text.jpg"
 
 def direction_to_perspective(equirect_image, yaw, pitch, fovh=72.5, fovv=44.8, output_size=(300, 185)):
     """
@@ -125,16 +125,16 @@ direction = np.array([1.0, 0.0, 0.0])
 def stream_rtsp(image_path, rtsp_url):
     """Streams the perspective view over RTSP."""
     
-    cap = cv2.VideoCapture(F"rtsp://{CAMERA_IP}:554/stream1")
-    fourcc = cv2.VideoWriter_fourcc(*'H264')
-    out = cv2.VideoWriter(rtsp_url, fourcc, 30.0, dims)
+    # cap = cv2.VideoCapture(F"rtsp://{CAMERA_IP}:554/stream1")
+    # fourcc = cv2.VideoWriter_fourcc(*'H264')
+    # out = cv2.VideoWriter(rtsp_url, fourcc, 30.0, dims)
     
     def update_stream():
         while True:
-            ret, frame = cap.read()
+            # ret, frame = cap.read()
     
             # if frame is read correctly ret is True
-            if not ret or perspective is None:
+            if perspective is None:
                 continue
 
             # direction[0] = np.cos(np.radians(yaw)) * np.cos(np.radians(pitch))
@@ -154,8 +154,8 @@ def stream_rtsp(image_path, rtsp_url):
             cv2.imshow("RTSP Stream", perspective)
             if cv2.waitKey(1) & 0xFF == ord('q'):
                 break
-        cap.release()
-        out.release()
+        # cap.release()
+        # out.release()
         cv2.destroyAllWindows()
     update_stream()
 
