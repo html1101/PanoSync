@@ -2,7 +2,6 @@ import cv2
 import numpy as np
 # import matplotlib.pyplot as plt
 import threading
-import random
 import asyncio
 import websockets
 import json
