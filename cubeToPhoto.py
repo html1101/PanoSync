@@ -8,6 +8,13 @@ import websockets
 import json
 
 EPSILON = 0.001
+CAMERA_IP = "192.168.15.115"
+yaw = 0
+pitch = 0
+fovh = 72.5
+fovv = 44.8
+perspective = None
+image_path = "star_wars_2.jpg"
 
 def direction_to_perspective(equirect_image, yaw, pitch, fovh=72.5, fovv=44.8, output_size=(300, 185)):
     """
@@ -89,50 +96,74 @@ def interactive_viewer(image_path):
     cv2.destroyAllWindows()
 
 
+dims = (600, 370)
+
+async def listen_to_movement():
+    global yaw
+    global pitch
+    global fovh
+    global fovv
+    global perspective
+    equirect_image = cv2.imread(image_path)
+    async with websockets.connect(F"ws://{CAMERA_IP}:5173/wsapi") as websocket:
+        while True:
+            # Get the response + parse it
+            message = await websocket.recv()
+            parseMsg = json.loads(message)
+            # Get the yaw and pitch from the websocket
+            yaw = parseMsg['x']
+            pitch = -parseMsg['y']
+
+            fovh=72.5 / (1 + (parseMsg['z'] + EPSILON) / 5)
+            fovv=44.8 / (1 + (parseMsg['z'] + EPSILON) / 5)
+            perspective = direction_to_perspective(equirect_image, yaw, pitch, fovh, fovv, dims)
+
+stream_thread = threading.Thread(target=asyncio.run, args=(listen_to_movement(),))
+stream_thread.start()
+# asyncio.run(listen_to_movement())
+
 direction = np.array([1.0, 0.0, 0.0])
 def stream_rtsp(image_path, rtsp_url):
     """Streams the perspective view over RTSP."""
-    equirect_image = cv2.imread(image_path)
     
-    cap = cv2.VideoCapture(0)
+    cap = cv2.VideoCapture(F"rtsp://{CAMERA_IP}:554/stream1")
     fourcc = cv2.VideoWriter_fourcc(*'H264')
-    dims = (600, 370)
     out = cv2.VideoWriter(rtsp_url, fourcc, 30.0, dims)
     
-    async def update_stream():
-        async with websockets.connect("ws://10.20.30.18:5173/wsapi") as websocket:
-            while True:
-                # Get the response + parse it
-                message = await websocket.recv()
-                parseMsg = json.loads(message)
-                print(message)
-                # Get the yaw and pitch from the websocket
-                yaw = parseMsg['x']
-                pitch = -parseMsg['y']
+    def update_stream():
+        while True:
+            ret, frame = cap.read()
+    
+            # if frame is read correctly ret is True
+            if not ret or perspective is None:
+                continue
 
-                fovh=72.5 / (1 + (parseMsg['z'] + EPSILON) / 5)
-                fovv=44.8 / (1 + (parseMsg['z'] + EPSILON) / 5)
-                # direction[0] = np.cos(np.radians(yaw)) * np.cos(np.radians(pitch))
-                # direction[1] = np.sin(np.radians(pitch))
-                # direction[2] = 1.0 np.sin(np.radians(yaw)) * np.cos(np.radians(pitch))
-                perspective = direction_to_perspective(equirect_image, yaw, pitch, fovh, fovv, dims)
-                out.write(perspective)
-                cv2.imshow("RTSP Stream", perspective)
-                if cv2.waitKey(1) & 0xFF == ord('q'):
-                    break
+            # direction[0] = np.cos(np.radians(yaw)) * np.cos(np.radians(pitch))
+            # direction[1] = np.sin(np.radians(pitch))
+            # direction[2] = 1.0 np.sin(np.radians(yaw)) * np.cos(np.radians(pitch))
+            # print("Got pos: ", yaw, pitch, fovh, fovv)
+            # perspective = direction_to_perspective(equirect_image, yaw, pitch, fovh, fovv, dims)
+            frame = cv2.resize(frame, dims)
+            # frame = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            # Mask parts of frame and put them over perspective
+            _, mask1 = cv2.threshold(frame, thresh=230, maxval=255, type=cv2.THRESH_BINARY)
+            _, mask2 = cv2.threshold(frame, thresh=230, maxval=255, type=cv2.THRESH_BINARY_INV)
+            im_thresh_gray = cv2.bitwise_and(perspective, mask1)
+            un_threshold = cv2.bitwise_and(frame, mask2)
+            un_threshold = cv2.bitwise_or(un_threshold, im_thresh_gray)
+            out.write(un_threshold)
+            cv2.imshow("RTSP Stream", un_threshold)
+            if cv2.waitKey(1) & 0xFF == ord('q'):
+                break
         cap.release()
         out.release()
         cv2.destroyAllWindows()
-    
-    # stream_thread = threading.Thread(target=update_stream)
-    # stream_thread.start()
-    asyncio.run(update_stream())
+    update_stream()
 
-# Example usage
-image_path = "bigImage.jpg"  # Replace with your image path
 rtsp_url = "rtsp://localhost:8554/"
 stream_rtsp(image_path, rtsp_url)
 
 # Example usage
 # image_path = "sample1.jpg"  # Replace with your image path
 # interactive_viewer(image_path)
+stream_thread.join()
