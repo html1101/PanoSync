@@ -2,3 +2,5 @@ ndi-python
 NDIlib.*
 *.so
 __pycache__
+package-lock.json
+node_modules

@@ -86,18 +86,18 @@ def warp_text_to_panorama_transparent(equirect_image, text, yaw, pitch, font_sca
     return warped_text
 
 # Load equirectangular panorama
-equirect_image = cv2.imread("./sample-panoramas/bigImage.jpg", cv2.IMREAD_UNCHANGED)
+equirect_image = cv2.imread("./sample-panoramas/output2.png", cv2.IMREAD_UNCHANGED)
 
 # Define text parameters
-text = "HELLO WORLD!"
-yaw = -2    # Horizontal angle (-180 to 180)
-pitch = 5  # Vertical angle (-30 to 90)
+# text = "HELLO WORLD!"
+# yaw = -2    # Horizontal angle (-180 to 180)
+# pitch = 5  # Vertical angle (-30 to 90)
 
 # Apply the warping and overlay
-result = warp_text_to_panorama_transparent(equirect_image, text, yaw, pitch)
+# result = warp_text_to_panorama_transparent(equirect_image, text, yaw, pitch)
 
 # Show the result
-cv2.imshow("Warped Text Overlay", result)
+cv2.imshow("Warped Text Overlay", equirect_image)
 cv2.waitKey(0)
 cv2.imwrite("sample-panoramas/warped_text.jpg", result)
 cv2.destroyAllWindows()

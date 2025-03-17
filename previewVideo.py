@@ -2,7 +2,7 @@ import numpy as np
 import cv2 as cv
 
 dims = (700, 300)
-cap = cv.VideoCapture("rtsp://10.20.30.18:554/stream1")
+cap = cv.VideoCapture("rtsp://192.168.15.115:554/stream1")
 if not cap.isOpened():
     print("Cannot open camera")
     exit()

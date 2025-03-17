@@ -7,13 +7,13 @@ import websockets
 import json
 
 EPSILON = 0.001
-CAMERA_IP = "192.168.15.115"
+CAMERA_IP = "10.20.30.18"
 yaw = 0
 pitch = 0
 fovh = 72.5
 fovv = 44.8
 perspective = None
-image_path = "sample-panoramas/warped_text.jpg"
+image_path = "sample-panoramas/carried_away.jpg"
 
 def direction_to_perspective(equirect_image, yaw, pitch, fovh=72.5, fovv=44.8, output_size=(300, 185)):
     """

@@ -142,16 +142,57 @@ def stream_rtsp(image_path, rtsp_url, threshold = False):
             # direction[2] = 1.0 np.sin(np.radians(yaw)) * np.cos(np.radians(pitch))
             # print("Got pos: ", yaw, pitch, fovh, fovv)
             # perspective = direction_to_perspective(equirect_image, yaw, pitch, fovh, fovv, dims)
-            frame = cv2.resize(frame, dims)
+            perspective_img = perspective
+            # frame = cv2.resize(frame, dims)
             un_threshold = None
             if threshold:
-                # frame = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
                 # Mask parts of frame and put them over perspective
-                _, mask1 = cv2.threshold(frame, thresh=230, maxval=255, type=cv2.THRESH_BINARY)
-                _, mask2 = cv2.threshold(frame, thresh=230, maxval=255, type=cv2.THRESH_BINARY_INV)
-                im_thresh_gray = cv2.bitwise_and(perspective, mask1)
-                un_threshold = cv2.bitwise_and(frame, mask2)
-                un_threshold = cv2.bitwise_or(un_threshold, im_thresh_gray)
+                # _, mask1 = cv2.threshold(frame, thresh=230, maxval=255, type=cv2.THRESH_BINARY)
+                # _, mask2 = cv2.threshold(frame, thresh=230, maxval=255, type=cv2.THRESH_BINARY_INV)
+                # im_thresh_gray = cv2.bitwise_and(perspective, mask1)
+                # un_threshold = cv2.bitwise_and(frame, mask2)
+                # un_threshold = cv2.bitwise_or(un_threshold, im_thresh_gray)
+                # Convert to grayscale and find edges
+                gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+                edges = cv2.Canny(gray, 50, 150)
+
+                # Find contours
+                contours, _ = cv2.findContours(edges, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+
+                # Create a blank mask
+                mask = np.zeros_like(frame)
+
+                # Draw contours on the mask
+                cv2.drawContours(mask, contours, -1, (255, 255, 255), thickness=cv2.FILLED)
+
+                # Get the largest contour
+                contour = max(contours, key=cv2.contourArea)
+
+                # Approximate contour to get four corners (assuming a quadrilateral)
+                epsilon = 0.02 * cv2.arcLength(contour, True)
+                approx = cv2.approxPolyDP(contour, epsilon, True)
+
+                if len(approx) == 4:
+                    # Define source and destination points for perspective transform
+                    src_pts = np.array([[0, 0], [perspective_img.shape[1], 0], 
+                                        [perspective_img.shape[1], perspective_img.shape[0]], 
+                                        [0, perspective_img.shape[0]]], dtype="float32")
+                    
+                    dst_pts = approx.reshape(4, 2).astype("float32")
+                    
+                    # Compute perspective transform matrix
+                    M = cv2.getPerspectiveTransform(src_pts, dst_pts)
+                    
+                    # Warp the overlay image
+                    warped_perspective = cv2.warpPerspective(perspective_img, M, (frame.shape[1], frame.shape[0]))
+                    
+                    # Create a mask for blending
+                    mask_warped = cv2.warpPerspective(mask, M, (frame.shape[1], frame.shape[0]))
+                    
+                    # Blend the overlay using the mask
+                    result = cv2.bitwise_and(frame, cv2.bitwise_not(mask_warped))
+                    print("Result: ", result)
+                    un_threshold = cv2.add(result, warped_perspective)
             else:
                 un_threshold = cv2.bitwise_or(frame, perspective)
             out.write(un_threshold)
