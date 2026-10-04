@@ -14,6 +14,7 @@ fovh = 72.5
 fovv = 44.8
 perspective = None
 image_path = "sample-panoramas/carried_away.jpg"
+points = []
 
 def direction_to_perspective(equirect_image, yaw, pitch, fovh=72.5, fovv=44.8, output_size=(300, 185)):
     """
@@ -72,30 +73,26 @@ def direction_to_perspective(equirect_image, yaw, pitch, fovh=72.5, fovv=44.8, o
     
     return perspective_image
 
-def interactive_viewer(image_path):
-    """Creates an interactive viewer to adjust direction dynamically."""
-    equirect_image = cv2.imread(image_path)
-    direction = np.array([1.0, 0.0, 0.0])
-    
-    def update_view(x):
-        yaw = cv2.getTrackbarPos("Yaw", "Viewer") - 180
-        pitch = cv2.getTrackbarPos("Pitch", "Viewer") - 90
-        direction[0] = np.cos(np.radians(yaw)) * np.cos(np.radians(pitch))
-        direction[1] = np.sin(np.radians(pitch))
-        direction[2] = np.sin(np.radians(yaw)) * np.cos(np.radians(pitch))
-        print("New direction:", direction)
-        perspective = direction_to_perspective(equirect_image, direction)
-        cv2.imshow("Viewer", perspective)
-    
-    cv2.namedWindow("Viewer")
-    cv2.createTrackbar("Yaw", "Viewer", 180, 360, update_view)
-    cv2.createTrackbar("Pitch", "Viewer", 90, 180, update_view)
-    update_view(0)
-    cv2.waitKey(0)
-    cv2.destroyAllWindows()
-
-
 dims = (600, 370)
+
+async def listen_to_poses():
+    global points
+    global perspective
+    async with websockets.connect(F"ws://localhost:8080") as websocket:
+        while True:
+            # Get the response + parse it
+            message = await websocket.recv()
+            parseMsg = json.loads(message)
+            # Get the positions and show them
+            pose = []
+            print("Parse msg", parseMsg)
+            for point in parseMsg:
+                for keypoints in point['keypoints']:
+                    print(F"POINT: {keypoints}")
+                    x = int(keypoints['x'])
+                    y = int(keypoints['y'])
+                    pose.append({ 'x': x, 'y': y })
+            points = pose
 
 async def listen_to_movement():
     global yaw
@@ -103,12 +100,13 @@ async def listen_to_movement():
     global fovh
     global fovv
     global perspective
+    global points
     equirect_image = cv2.imread(image_path)
     async with websockets.connect(F"ws://{CAMERA_IP}:5173/wsapi") as websocket:
         while True:
             # Get the response + parse it
             message = await websocket.recv()
-            parseMsg = json.loads(message)
+            parseMsg = json.loads(message.replace("POSITION: ", ""))
             # Get the yaw and pitch from the websocket
             yaw = parseMsg['x']
             pitch = -parseMsg['y']
@@ -116,7 +114,12 @@ async def listen_to_movement():
             fovh=72.5 / (1 + (parseMsg['z'] + EPSILON) / 5)
             fovv=44.8 / (1 + (parseMsg['z'] + EPSILON) / 5)
             perspective = direction_to_perspective(equirect_image, yaw, pitch, fovh, fovv, dims)
+            # for point in points:
+                # print("Point: ", point)
+                # perspective = cv2.rectangle(perspective, (point['x'], point['y']), (point['x'] + 5, point['y'] + 5), (255, 0, 0), 2)
 
+# posenet_thread = threading.Thread(target=asyncio.run, args=(listen_to_poses(),))
+# posenet_thread.start()
 stream_thread = threading.Thread(target=asyncio.run, args=(listen_to_movement(),))
 stream_thread.start()
 # asyncio.run(listen_to_movement())
@@ -151,6 +154,8 @@ def stream_rtsp(image_path, rtsp_url):
             # un_threshold = cv2.bitwise_and(perspective, mask2)
             # un_threshold = cv2.bitwise_or(un_threshold, im_thresh_gray)
             # out.write(un_threshold)
+            # Display points we got on top
+
             cv2.imshow("RTSP Stream", perspective)
             if cv2.waitKey(1) & 0xFF == ord('q'):
                 break
@@ -164,5 +169,4 @@ stream_rtsp(image_path, rtsp_url)
 
 # Example usage
 # image_path = "sample1.jpg"  # Replace with your image path
-# interactive_viewer(image_path)
 stream_thread.join()
